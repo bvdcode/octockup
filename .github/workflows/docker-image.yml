@@ -141,13 +141,22 @@ jobs:
     name: Create Release
     runs-on: ubuntu-latest
     needs: build
-    if: github.ref == 'refs/heads/main' # only run job if on the master branch
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.CommitsSinceVersionSource > 0
     steps:
+      - name: Check repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Prepare release notes
+        run: git log -1 --format=%B "$GITHUB_SHA" > "$RUNNER_TEMP/release-notes.md"
+
       - name: Create Release
-        if: needs.build.outputs.CommitsSinceVersionSource > 0
         uses: ncipollo/release-action@v1.21.0
         with:
           tag: ${{ needs.build.outputs.Version }}
+          commit: ${{ github.sha }}
           name: Release ${{ needs.build.outputs.Version }}
+          bodyFile: ${{ runner.temp }}/release-notes.md
           artifacts: "nupkg/*"
           token: ${{ secrets.GITHUB_TOKEN }}
